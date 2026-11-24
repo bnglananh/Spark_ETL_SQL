@@ -1,0 +1,20 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Large raw/curated data & binaries (reproducible via prepare_sources.py & run_pipeline.py)
+data/raw/
+data/source_backup/
+data/curated/
+jars/
+hadoop/
+
+# OS & temp
+.DS_Store
+Thumbs.db
+*.log
+
+# Guide doc (local only)
+Kim chỉ nam Bài tập lớn ETL và phân tích dữ liệu bằng Spark SQL.md

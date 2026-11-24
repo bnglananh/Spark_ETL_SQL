@@ -1,0 +1,155 @@
+/* Centralized styling for Olist Spark ETL & SQL Dashboard (light & dark mode compatible) */
+
+.block-container {
+    padding-top: 1.5rem !important;
+    padding-bottom: 2rem !important;
+}
+
+.dashboard-title {
+    font-size: 2rem !important;
+    font-weight: 700 !important;
+    margin-bottom: 0.25rem !important;
+    line-height: 1.2 !important;
+}
+
+.badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.source-badge {
+    display: inline-block;
+    padding: 0.18rem 0.55rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border-radius: 999px;
+    background-color: rgba(15, 108, 189, 0.12);
+    color: #0F6CBD;
+    border: 1px solid rgba(15, 108, 189, 0.28);
+}
+
+.source-badge.teal {
+    background-color: rgba(20, 184, 166, 0.12);
+    color: #0D9488;
+    border-color: rgba(20, 184, 166, 0.28);
+}
+
+/* Uniform KPI cards with subtle shadow and rounded border */
+[data-testid="stMetric"] {
+    background-color: var(--secondary-background-color);
+    border: 1px solid rgba(128, 128, 128, 0.2);
+    border-radius: 12px;
+    padding: 1rem 1.15rem;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    min-height: 155px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+/* Full-width soft pill-style tabs */
+[data-testid="stTabs"] [role="tablist"],
+[data-baseweb="tab-list"] {
+    width: 100% !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    gap: 0.4rem;
+    background-color: rgba(148, 163, 184, 0.12);
+    padding: 0.35rem;
+    border-radius: 14px;
+    border-bottom: none !important;
+    margin-bottom: 0.75rem;
+}
+
+[data-testid="stTabs"] button[role="tab"],
+button[data-baseweb="tab"] {
+    flex: 1 1 0% !important;
+    width: 100% !important;
+    max-width: none !important;
+    justify-content: center !important;
+    border-radius: 10px !important;
+    padding: 0.55rem 1rem !important;
+    font-weight: 500 !important;
+    border: none !important;
+    transition: all 0.2s ease !important;
+    background-color: transparent !important;
+}
+
+[data-testid="stTabs"] button[role="tab"]:hover,
+button[data-baseweb="tab"]:hover {
+    background-color: rgba(15, 108, 189, 0.08) !important;
+    color: #0F6CBD !important;
+}
+
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"],
+button[data-baseweb="tab"][aria-selected="true"] {
+    background-color: var(--secondary-background-color) !important;
+    color: #0F6CBD !important;
+    font-weight: 600 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+}
+
+[data-baseweb="tab-highlight"] {
+    display: none !important;
+}
+
+.card-title {
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: #0F6CBD;
+    border-left: 4px solid #0F6CBD;
+    padding-left: 0.65rem;
+    margin-bottom: 0.75rem;
+    line-height: 1.3;
+}
+
+/* Crisp rounded border for data tables */
+[data-testid="stDataFrame"] {
+    border: 1px solid rgba(15, 108, 189, 0.16);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+/* Styled HTML tables with prominent primary-colored headers */
+.styled-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: auto;
+    border: 1px solid rgba(15, 108, 189, 0.2);
+    border-radius: 10px;
+}
+
+.styled-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    text-align: left;
+}
+
+.styled-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: #0F6CBD;
+    color: #FFFFFF;
+    font-weight: 600;
+    padding: 0.65rem 0.9rem;
+    border-bottom: 2px solid #0A4E8A;
+    white-space: nowrap;
+}
+
+.styled-table tbody td {
+    padding: 0.55rem 0.9rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.styled-table tbody tr:nth-child(even) {
+    background-color: rgba(15, 108, 189, 0.035);
+}
+
+.styled-table tbody tr:hover {
+    background-color: rgba(15, 108, 189, 0.08);
+}
