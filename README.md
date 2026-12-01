@@ -7,7 +7,7 @@ Pipeline ETL hoàn chỉnh sử dụng **PySpark** và **Spark SQL** trên bộ 
 - **Python**: `3.13.0`
 - **Java JDK**: `OpenJDK 17.0.21` (Temurin)
 - **PySpark**: `3.5.1`
-- **SQLite JDBC Driver**: `sqlite-jdbc-3.46.1.3.jar` (`jars/sqlite-jdbc.jar`)
+- **SQLite JDBC Driver**: `sqlite-jdbc-3.46.1.3`. Nếu có file `jars/sqlite-jdbc.jar` thì dùng file đó (chạy offline); nếu không, Spark tự tải `org.xerial:sqlite-jdbc:3.46.1.3` từ Maven Central ở lần chạy đầu.
 - **Hadoop Winutils (Windows)**: `winutils.exe`, `hadoop.dll` (`hadoop/bin/`, tự động cấu hình `HADOOP_HOME` trong `config.py`)
 
 ## 2. Cấu trúc thư mục
@@ -45,7 +45,8 @@ spark_etl/
 # 1. Cài đặt thư viện
 pip install -r requirements.txt
 
-# 2. (Nếu chưa có dữ liệu) Chuẩn bị nguồn đa định dạng
+# 2. (Nếu chưa có dữ liệu) Tải Olist từ Kaggle, tách thành CSV/SQLite/JSON
+#    và gọi Open-Meteo API để tạo data/raw/weather.json
 python prepare_sources.py
 
 # 3. Chạy toàn bộ pipeline ETL + Spark SQL + Validate
@@ -57,7 +58,16 @@ streamlit run app.py
 
 Hoặc mở `notebooks/btl_demo.ipynb` trong VS Code, chọn kernel Python và chạy tuần tự từng cell để demo.
 
-## 4. Nguồn dữ liệu & Giấy phép
+## 4. Quy ước tính toán chính
+
+- **Doanh thu** = `price + freight_value` theo từng dòng hàng, chỉ tính đơn `delivered`.
+- **Giao trễ (`is_late`)** = ngày giao thực tế > ngày giao dự kiến (`order_estimated_delivery_date`).
+- **Giá bất thường (`is_price_outlier`)** = giá > phân vị 99; chỉ gắn cờ, không xoá, để tổng doanh thu không bị hụt.
+- **Thời tiết (`rain_mm`, `is_rainy`)** = đo tại TP. São Paulo nên chỉ gắn cho đơn của bang SP (các bang khác là `NULL`); ngày mưa = lượng mưa ≥ 1 mm.
+- **Q8** so sánh ngày mưa/không mưa cả theo giá trị tuyệt đối và theo chỉ số so với trung bình cùng tháng (để loại ảnh hưởng mùa vụ và xu hướng tăng trưởng).
+- Pipeline ghi `data/output/transform_log.csv` và `validation_report.csv`; dashboard đọc trực tiếp hai file này.
+
+## 5. Nguồn dữ liệu & Giấy phép
 
 - **Brazilian E-Commerce Public Dataset by Olist** (Kaggle: `olistbr/brazilian-ecommerce`, CC BY-NC-SA 4.0 — phi thương mại, ghi nguồn Olist).
 - **Open-Meteo Archive API** (`https://archive-api.open-meteo.com/v1/archive`), tọa độ São Paulo (`-23.55, -46.63`), giai đoạn `2016-09-01` đến `2018-10-31`, ngày truy xuất: `2026-11-24`.

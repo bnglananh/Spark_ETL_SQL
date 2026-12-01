@@ -3,6 +3,8 @@ from typing import Dict, List, Tuple
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+RAIN_THRESHOLD_MM = 1.0
+
 
 def null_report(df: DataFrame) -> DataFrame:
     """Compute percentage of null values per column."""
@@ -58,7 +60,7 @@ def run(
     orders = orders.filter(F.col("delivered_ts").isNull() | (F.col("delivered_ts") >= F.col("purchase_ts")))
     n0 = record("orders", "filter_valid_dates", n0, orders.count(), "Loai ngay giao < ngay dat")
 
-    orders = orders.filter(F.col("order_status") == "delivered")
+    orders = orders.filter(F.col("order_status") == "delivered").cache()
     record("orders", "filter_delivered", n0, orders.count(), "Chi giu don da giao (delivered) de tinh doanh thu va thoi gian giao")
 
     # 2. Order Items: dropna, dedup composite key, quantile outlier filter
@@ -70,14 +72,27 @@ def run(
     order_items = order_items.dropDuplicates(["order_id", "order_item_id"])
     n_oi = record("order_items", "dropDuplicates", n_oi, order_items.count(), "Loai trung (order_id, order_item_id)")
 
-    _, q99_price = order_items.approxQuantile("price", [0.01, 0.99], 0.001)
-    order_items = order_items.filter((F.col("price") > 0) & (F.col("price") <= q99_price) & (F.col("freight_value") >= 0))
-    record(
+    # Only drop truly invalid rows; expensive items are real sales, so flag them instead of dropping
+    order_items = order_items.filter((F.col("price") > 0) & (F.col("freight_value") >= 0))
+    n_oi = record(
         "order_items",
-        "filter_price_outliers",
+        "filter_invalid_values",
         n_oi,
         order_items.count(),
-        f"Loai gia <= 0 hoac > q99 ({q99_price:.2f}) va phi van chuyen am",
+        "Loai gia <= 0 va phi van chuyen am",
+    )
+
+    q99_price = order_items.approxQuantile("price", [0.99], 0.001)[0]
+    order_items = order_items.withColumn(
+        "is_price_outlier", F.when(F.col("price") > q99_price, 1).otherwise(0)
+    ).cache()
+    n_outlier = order_items.filter(F.col("is_price_outlier") == 1).count()
+    record(
+        "order_items",
+        "flag_price_outliers",
+        n_oi,
+        n_oi,
+        f"Gan co is_price_outlier cho {n_outlier} dong gia > q99 ({q99_price:.2f}), khong xoa",
     )
 
     # 3. Products: join category_translation, normalize category text
@@ -188,7 +203,12 @@ def run(
         )
         .join(F.broadcast(sellers.select("seller_id", "seller_state")), "seller_id", "left")
         .join(reviews_agg.select("order_id", "review_score"), "order_id", "left")
-        .join(F.broadcast(weather), F.to_date("purchase_ts") == weather.weather_date, "left")
+        # Weather is measured in Sao Paulo city, so it is only attached to orders from state SP
+        .join(
+            F.broadcast(weather),
+            (F.to_date("purchase_ts") == weather.weather_date) & (F.col("customer_state") == "SP"),
+            "left",
+        )
         .join(
             geo_agg,
             customers.customer_zip_code_prefix == geo_agg.geolocation_zip_code_prefix,
@@ -204,8 +224,20 @@ def run(
         .withColumn("order_month", F.date_format("purchase_ts", "yyyy-MM"))
         .withColumn("order_year", F.year("purchase_ts"))
         .withColumn("delivery_days", F.datediff("delivered_ts", "purchase_ts"))
-        .withColumn("is_late", F.when(F.col("delivery_days") > 14, 1).otherwise(0))
-        .withColumn("is_rainy", F.when(F.col("rain_mm") > 0, 1).otherwise(0))
+        # Late = delivered after the date Olist promised the customer
+        .withColumn(
+            "is_late",
+            F.when(F.col("delivered_ts").isNull() | F.col("estimated_ts").isNull(), None)
+            .when(F.col("delivered_ts") > F.col("estimated_ts"), 1)
+            .otherwise(0),
+        )
+        # Rainy day = at least 1 mm (drizzle below that is treated as dry); null outside SP
+        .withColumn(
+            "is_rainy",
+            F.when(F.col("rain_mm").isNull(), None)
+            .when(F.col("rain_mm") >= RAIN_THRESHOLD_MM, 1)
+            .otherwise(0),
+        )
     )
 
     n_fact = fact.count()

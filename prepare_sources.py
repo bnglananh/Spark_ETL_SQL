@@ -55,10 +55,42 @@ def build_sqlite_and_json() -> None:
         print(f"Converted reviews ({len(reviews)} rows) to {reviews_json} and moved CSV to {BACKUP}")
 
 
+WEATHER_URL = "https://archive-api.open-meteo.com/v1/archive"
+WEATHER_PARAMS = {
+    "latitude": -23.55,
+    "longitude": -46.63,
+    "start_date": "2016-09-01",
+    "end_date": "2018-10-31",
+    "daily": "temperature_2m_max,precipitation_sum",
+    "timezone": "America/Sao_Paulo",
+}
+
+
+def fetch_weather(force: bool = False) -> None:
+    """Download daily Sao Paulo weather from Open-Meteo Archive API into data/raw/weather.json."""
+    import json
+    import requests
+
+    out_path = os.path.join(RAW, "weather.json")
+    if os.path.exists(out_path) and not force:
+        print(f"{out_path} already exists, skipping (use force=True to refresh)")
+        return
+    os.makedirs(RAW, exist_ok=True)
+    resp = requests.get(WEATHER_URL, params=WEATHER_PARAMS, timeout=60)
+    resp.raise_for_status()
+    payload = resp.json()
+    if "daily" not in payload:
+        raise ValueError(f"Unexpected Open-Meteo response: {str(payload)[:200]}")
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False)
+    print(f"Saved {len(payload['daily']['time'])} days of weather to {out_path}")
+
+
 if __name__ == "__main__":
     import kagglehub
 
     cache_path = kagglehub.dataset_download("olistbr/brazilian-ecommerce")
     copy_from_kaggle_cache(cache_path)
     build_sqlite_and_json()
+    fetch_weather()
     print("Done preparing sources!")

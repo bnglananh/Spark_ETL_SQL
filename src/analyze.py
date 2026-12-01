@@ -101,6 +101,7 @@ def run(
         df.createOrReplaceTempView(name)
 
     bench_sql = "SELECT order_month, SUM(revenue) FROM fact_sales GROUP BY order_month"
+    spark.sql(bench_sql).collect()  # warm-up run (JVM/JIT, file listing) so it is not counted
     t_nocache = _benchmark_query(spark, bench_sql, runs=3)
 
     fact.cache()
@@ -214,22 +215,33 @@ def run(
         ORDER BY order_month
     """)
 
-    # Query 8: Weather impact (rainy vs dry days in Sao Paulo state SP)
+    # Query 8: Weather impact (rainy vs dry days in Sao Paulo state SP).
+    # Raw daily averages are confounded by growth trend and seasonality, so each day is also
+    # compared to the average day of its own month (chi_so_vs_tb_thang = 1.0 means "normal").
     q8 = spark.sql("""
         WITH daily_sp AS (
             SELECT DATE(purchase_ts) AS ngay,
-                   CASE WHEN MAX(rain_mm) > 0 THEN 'Co mua' ELSE 'Khong mua' END AS thoi_tiet,
+                   order_month,
+                   CASE WHEN MAX(is_rainy) = 1 THEN 'Co mua' ELSE 'Khong mua' END AS thoi_tiet,
                    COUNT(DISTINCT order_id) AS so_don_ngay,
                    SUM(revenue) AS doanh_thu_ngay
             FROM fact_sales
-            WHERE customer_state = 'SP' AND rain_mm IS NOT NULL
-            GROUP BY DATE(purchase_ts)
+            WHERE customer_state = 'SP' AND is_rainy IS NOT NULL
+            GROUP BY DATE(purchase_ts), order_month
+        ),
+        daily_vs_month AS (
+            SELECT *,
+                   so_don_ngay / AVG(so_don_ngay) OVER (PARTITION BY order_month) AS chi_so_don,
+                   doanh_thu_ngay / AVG(doanh_thu_ngay) OVER (PARTITION BY order_month) AS chi_so_doanh_thu
+            FROM daily_sp
         )
         SELECT thoi_tiet,
                COUNT(*) AS so_ngay,
                ROUND(AVG(so_don_ngay), 2) AS so_don_tb_ngay,
-               ROUND(AVG(doanh_thu_ngay), 2) AS doanh_thu_tb_ngay
-        FROM daily_sp
+               ROUND(AVG(doanh_thu_ngay), 2) AS doanh_thu_tb_ngay,
+               ROUND(AVG(chi_so_don), 3) AS chi_so_don_vs_tb_thang,
+               ROUND(AVG(chi_so_doanh_thu), 3) AS chi_so_doanh_thu_vs_tb_thang
+        FROM daily_vs_month
         GROUP BY thoi_tiet
     """)
 
