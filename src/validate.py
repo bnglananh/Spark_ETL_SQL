@@ -54,11 +54,11 @@ def run(spark: SparkSession, fact: DataFrame, verbose: bool = True) -> DataFrame
     orders_pd["d_ts"] = pd.to_datetime(orders_pd["order_delivered_customer_date"])
     orders_pd = orders_pd[orders_pd["d_ts"].isna() | (orders_pd["d_ts"] >= orders_pd["p_ts"])]
 
-    items_pd = pd.read_csv(os.path.join(RAW, "order_items.csv"), usecols=["order_id", "order_item_id", "price", "freight_value"])
+    items_pd = pd.read_csv(os.path.join(RAW, "order_items.csv"), usecols=["order_id", "order_item_id", "product_id", "price", "freight_value"])
+    items_pd = items_pd.dropna(subset=["order_id", "order_item_id", "product_id", "price", "freight_value"])
     items_pd = items_pd.drop_duplicates(["order_id", "order_item_id"])
-    # Use same max price observed in Spark curated table for exact cross-check
-    max_price = float(chk.agg(F.max("price")).first()[0])
-    items_pd = items_pd[(items_pd["price"] > 0) & (items_pd["price"] <= max_price) & (items_pd["freight_value"] >= 0)]
+    # Apply the same business rules independently (no thresholds taken from Spark output)
+    items_pd = items_pd[(items_pd["price"] > 0) & (items_pd["freight_value"] >= 0)]
     merged_pd = items_pd.merge(orders_pd[["order_id"]], on="order_id", how="inner")
     s_pd = round(float((merged_pd["price"] + merged_pd["freight_value"]).sum()), 2)
     add_check("Cross-check revenue (Spark vs Pandas)", s_pd, s_parq)

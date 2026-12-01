@@ -441,7 +441,7 @@ def _render_category_tab(df: pd.DataFrame) -> None:
 
     with col2:
         with st.container(border=True):
-            st.markdown('<div class="card-title">Top 10 danh mục giao trễ cao nhất (> 14 ngày)</div>', unsafe_allow_html=True)
+            st.markdown('<div class="card-title">Top 10 danh mục giao trễ cao nhất (giao sau ngày hẹn)</div>', unsafe_allow_html=True)
             late_cat = (
                 df.dropna(subset=["delivery_days"])
                 .groupby("category", as_index=False)
@@ -548,10 +548,16 @@ def _render_delivery_tab(df: pd.DataFrame, pay_raw: pd.DataFrame) -> None:
                 "so_ngay": "Số ngày",
                 "so_don_tb_ngay": "Số đơn TB / ngày",
                 "doanh_thu_tb_ngay": "Doanh thu TB / ngày (BRL)",
+                "chi_so_don_vs_tb_thang": "Số đơn so với TB tháng (1.0 = bình thường)",
+                "chi_so_doanh_thu_vs_tb_thang": "Doanh thu so với TB tháng (1.0 = bình thường)",
             })
             q8_display["Số đơn TB / ngày"] = q8_display["Số đơn TB / ngày"].map(lambda v: f"{v:,.2f}")
             q8_display["Doanh thu TB / ngày (BRL)"] = q8_display["Doanh thu TB / ngày (BRL)"].map(lambda v: f"{v:,.2f}")
             render_styled_table(q8_display)
+            st.caption(
+                "Ngày mưa = lượng mưa ≥ 1 mm. Cột 'so với TB tháng' loại bỏ ảnh hưởng của mùa vụ "
+                "và xu hướng tăng trưởng: mỗi ngày được so với trung bình các ngày trong cùng tháng."
+            )
 
 
 def _render_pipeline_tab() -> None:
@@ -575,28 +581,28 @@ def _render_pipeline_tab() -> None:
     with col1:
         with st.container(border=True):
             st.markdown('<div class="card-title">2. Nhật ký biến đổi (Bước Transform)</div>', unsafe_allow_html=True)
-            log_df = pd.DataFrame([
-                ("orders", "filter_delivered", "99,441", "96,478", "Chỉ giữ đơn đã giao"),
-                ("order_items", "filter_price_outliers", "112,650", "111,417", "Loại giá <= 0 hoặc > q99 (849.00)"),
-                ("geolocation", "groupby_zip_prefix", "1,000,163", "19,015", "Gộp theo mã bưu chính"),
-                ("reviews", "groupby_order_id", "99,224", "98,673", "Gộp đánh giá theo order_id"),
-                ("fact_sales", "join_all_sources", "111,417", "109,011", "Join orders (inner) + dim (left)"),
-            ], columns=["Bảng", "Thao tác", "Trước", "Sau", "Lý do"])
-            render_styled_table(log_df)
+            log_path = os.path.join(OUTPUT_DIR, "transform_log.csv")
+            if os.path.exists(log_path):
+                log_df = pd.read_csv(log_path).rename(columns={
+                    "bang": "Bảng", "thao_tac": "Thao tác", "truoc": "Trước", "sau": "Sau", "ly_do": "Lý do",
+                })
+                render_styled_table(log_df)
+            else:
+                st.info("Chưa có transform_log.csv — hãy chạy lại pipeline để xem nhật ký thực tế.")
 
     with col2:
         with st.container(border=True):
             st.markdown('<div class="card-title">3. Kiểm tra chất lượng (Bước Validate)</div>', unsafe_allow_html=True)
-            val_df = pd.DataFrame([
-                ("Row count (memory vs Parquet)", "109,011", "109,011", "✅ Đạt"),
-                ("Column count (memory vs Parquet)", "29", "29", "✅ Đạt"),
-                ("Null order_id / order_item_id", "0", "0", "✅ Đạt"),
-                ("Duplicate (order_id, order_item_id)", "0", "0", "✅ Đạt"),
-                ("Negative revenue rows", "0", "0", "✅ Đạt"),
-                ("Revenue checksum (Spark = Parquet = Pandas)", "13,718,041.40", "13,718,041.40", "✅ Đạt"),
-                ("JDBC q2_monthly_revenue non-empty", "True", "True", "✅ Đạt"),
-            ], columns=["Kiểm tra", "Mong đợi", "Thực tế", "Trạng thái"])
-            render_styled_table(val_df)
+            val_path = os.path.join(OUTPUT_DIR, "validation_report.csv")
+            if os.path.exists(val_path):
+                val_df = pd.read_csv(val_path)
+                val_df["dat"] = val_df["dat"].map(lambda ok: "✅ Đạt" if ok else "❌ Không đạt")
+                val_df = val_df.rename(columns={
+                    "kiem_tra": "Kiểm tra", "mong_doi": "Mong đợi", "thuc_te": "Thực tế", "dat": "Trạng thái",
+                })
+                render_styled_table(val_df)
+            else:
+                st.info("Chưa có validation_report.csv — hãy chạy lại pipeline để xem kết quả kiểm tra thực tế.")
 
     if st.button("🔄 Chạy lại pipeline ETL & làm mới dữ liệu"):
         with st.spinner("Đang chạy run_pipeline.py..."):

@@ -1,4 +1,4 @@
-pyspark>=3.5.0
+pyspark==3.5.1
 pandas>=2.0.0
 matplotlib>=3.8.0
 requests>=2.31.0

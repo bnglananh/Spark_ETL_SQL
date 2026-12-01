@@ -1,5 +1,7 @@
 # Báo cáo Bài tập lớn: ETL và Phân tích dữ liệu Thương mại điện tử Olist bằng Spark SQL
 
+> **Lưu ý (nhánh `fix/etl-improvements`):** pipeline đã đổi một số định nghĩa — giao trễ = giao sau ngày hẹn (`estimated_ts`), không còn xoá dòng giá > q99 (chỉ gắn cờ `is_price_outlier`), thời tiết chỉ gắn cho đơn bang SP, ngày mưa = lượng mưa ≥ 1 mm và Q8 có thêm chỉ số so với trung bình tháng. Các con số trong báo cáo bên dưới là của phiên bản cũ; cần chạy lại `python run_pipeline.py` và cập nhật số liệu, biểu đồ.
+
 ## 1. Giới thiệu
 Pipeline ETL được xây dựng bằng **Apache Spark (PySpark 3.5.1)** và **Spark SQL** nhằm tích hợp dữ liệu thương mại điện tử đa nguồn từ bộ **Olist (Brazil)** kết hợp dữ liệu thời tiết **São Paulo** từ API, làm sạch dữ liệu, phân tích các chỉ số kinh doanh và kiểm chứng chất lượng dữ liệu đầu ra.
 
@@ -7,7 +9,7 @@ Pipeline ETL được xây dựng bằng **Apache Spark (PySpark 3.5.1)** và **
 1. Tổng quan quy mô kinh doanh (số đơn, số khách hàng, doanh thu, giá trị trung bình đơn)?
 2. Doanh thu và số đơn hàng theo tháng biến động thế nào, tháng nào cao nhất?
 3. Top 10 danh mục sản phẩm có doanh thu cao nhất?
-4. Danh mục nào có tỷ lệ giao hàng trễ (> 14 ngày) cao nhất?
+4. Danh mục nào có tỷ lệ giao hàng trễ (giao sau ngày hẹn) cao nhất?
 5. Tốc độ tăng trưởng doanh thu theo tháng (MoM %) thay đổi ra sao?
 6. Top 3 danh mục bán chạy nhất tại từng bang?
 7. Doanh thu lũy kế và trung bình trượt 3 tháng diễn biến thế nào?

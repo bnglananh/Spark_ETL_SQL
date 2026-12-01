@@ -17,14 +17,25 @@ OUTPUT = "data/output"
 SOURCE_BACKUP = "data/source_backup"
 
 
+SQLITE_JDBC_JAR = "jars/sqlite-jdbc.jar"
+SQLITE_JDBC_PACKAGE = "org.xerial:sqlite-jdbc:3.46.1.3"
+
+
 def get_spark(app_name: str = "BTL_ETL_SparkSQL") -> SparkSession:
-    """Create and configure a local SparkSession with SQLite JDBC support."""
-    return (
+    """Create and configure a local SparkSession with SQLite JDBC support.
+
+    Uses the local jar if present (offline), otherwise lets Spark download the
+    driver from Maven Central so a fresh clone works without manual setup.
+    """
+    builder = (
         SparkSession.builder
         .appName(app_name)
         .master("local[*]")
         .config("spark.driver.memory", "4g")
         .config("spark.sql.shuffle.partitions", "8")
-        .config("spark.jars", "jars/sqlite-jdbc.jar")
-        .getOrCreate()
     )
+    if os.path.exists(SQLITE_JDBC_JAR):
+        builder = builder.config("spark.jars", SQLITE_JDBC_JAR)
+    else:
+        builder = builder.config("spark.jars.packages", SQLITE_JDBC_PACKAGE)
+    return builder.getOrCreate()
